@@ -1,0 +1,32 @@
+-- STEP 1: Modeling > New table (then Table tools > Mark as date table, column Date)
+DateTable = ADDCOLUMNS ( CALENDAR ( MIN ( Canteen_Data[Date] ), MAX ( Canteen_Data[Date] ) ),
+    "Year", YEAR ( [Date] ), "Month", FORMAT ( [Date], "MMM" ), "MonthNo", MONTH ( [Date] ) )
+-- Then relate DateTable[Date] (1) to Canteen_Data[Date] (many)
+
+-- STEP 2: add each with Modeling > New measure. Format the % ones with the % button.
+Sales Growth % =
+VAR Prev = CALCULATE ( [Total Revenue], DATEADD ( DateTable[Date], -1, MONTH ) )
+RETURN IF ( NOT ISBLANK ( Prev ), DIVIDE ( [Total Revenue] - Prev, Prev ) )
+
+Food Waste % = DIVIDE ( [Total Leftover], [TotalPrepared] )
+
+Inventory Efficiency % = DIVIDE ( [Total Sold], [TotalPrepared] )
+
+Profit Margin % =
+VAR Cost = SUMX ( Canteen_Data, Canteen_Data[Prepared_Qty] * Canteen_Data[Unit_Cost_INR] )
+RETURN DIVIDE ( [Total Revenue] - Cost, [Total Revenue] )
+
+Average Daily Revenue = AVERAGEX ( VALUES ( Canteen_Data[Date] ), [Total Revenue] )
+
+Unsold Food Cost = [Total Waste Cost]
+
+Sold Out Rate % =
+DIVIDE ( COUNTROWS ( FILTER ( Canteen_Data, Canteen_Data[Leftover_Qty] = 0 ) ), COUNTROWS ( Canteen_Data ) )
+
+Top Item Insight =
+VAR T = TOPN ( 1, VALUES ( Canteen_Data[Food_Item] ), [Total Sold] )
+RETURN "Highest selling item: " & CONCATENATEX ( T, Canteen_Data[Food_Item], ", " )
+
+-- STEP 3 (What-if): Modeling > New parameter > Numeric range
+-- name: Prep Change, min -20, max 20, increment 5. Then add:
+Simulated Leftover = MAX ( 0, [TotalPrepared] * ( 1 + SELECTEDVALUE ( 'Prep Change'[Prep Change], 0 ) / 100 ) - [Total Sold] )
